@@ -3,7 +3,6 @@ import helmet from 'helmet';
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
 import dotenv from 'dotenv';
-import { GoogleGenAI, Type } from '@google/genai';
 import { initDb } from '../server/db.js';
 import authRouter from '../server/routes/auth.js';
 import { requireAuth, requireAdmin } from '../server/middleware/auth.js';
@@ -55,12 +54,13 @@ app.use('/api/crm/invoices',   requireAuth, requireAdmin, invoicesRouter);
 app.use('/api/crm/attendance', requireAuth, attendanceRouter);
 app.use('/api/crm/activities', requireAuth, activitiesRouter);
 
-// ─── Gemini AI ────────────────────────────────────────────────────────────────
-let aiClient: GoogleGenAI | null = null;
-function getGeminiClient(): GoogleGenAI {
+// ─── Gemini AI (lazy-loaded to avoid ESM bundling issues) ────────────────────
+let aiClient: any = null;
+async function getGeminiClient(): Promise<any> {
   if (!aiClient) {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) throw new Error('GEMINI_API_KEY environment variable is required but missing.');
+    const { GoogleGenAI } = await import('@google/genai');
     aiClient = new GoogleGenAI({ apiKey, httpOptions: { headers: { 'User-Agent': 'aistudio-build' } } });
   }
   return aiClient;
@@ -97,7 +97,7 @@ Rules:
 3. Keep it balanced: celebrate their strengths while gently highlighting growth opportunities if notes indicate.
 4. Keep the output under 250 words. Do not use generic placeholders. Signature should be "${emailFooter}".`;
 
-    const result = await getGeminiClient().models.generateContent({ model: 'gemini-3.5-flash', contents: prompt });
+    const result = await (await getGeminiClient()).models.generateContent({ model: 'gemini-3.5-flash', contents: prompt });
     res.json({ success: true, message: result.text });
   } catch (error: any) {
     console.error('Error in /api/crm/generate-message:', error);
@@ -125,7 +125,8 @@ Analyze this inquiry and return a JSON response containing:
 
 Please follow the requested JSON format exactly.`;
 
-    const result = await getGeminiClient().models.generateContent({
+    const { Type } = await import('@google/genai');
+    const result = await (await getGeminiClient()).models.generateContent({
       model: 'gemini-3.5-flash',
       contents: prompt,
       config: {
