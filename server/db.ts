@@ -21,7 +21,7 @@ export function getPool(): Pool {
     const isLocal = url.includes('localhost') || url.includes('127.0.0.1');
     _pool = new Pool({
       connectionString: url,
-      ssl: isLocal ? false : true,
+      ssl: isLocal ? false : { rejectUnauthorized: false },
     });
   }
   return _pool;
