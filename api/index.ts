@@ -37,6 +37,11 @@ const loginLimiter = rateLimit({
 // DB schema init — idempotent, safe on every cold start
 initDb().catch(console.error);
 
+// Health check — no auth, no DB
+app.get('/api/health', (_req, res) => {
+  res.json({ status: 'ok', env: { db: !!process.env.DATABASE_URL, jwt: !!process.env.JWT_SECRET } });
+});
+
 // ─── Auth routes (public) ─────────────────────────────────────────────────────
 app.use('/api/auth/login', loginLimiter);
 app.use('/api/auth', authRouter);
