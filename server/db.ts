@@ -23,6 +23,10 @@ export function getPool(): Pool {
       connectionString: url,
       ssl: isLocal ? false : { rejectUnauthorized: false },
     });
+    // Prevent unhandled 'error' events from crashing the process
+    _pool.on('error', (err) => {
+      console.error('[Pool] Idle client error:', err.message);
+    });
   }
   return _pool;
 }

@@ -152,4 +152,10 @@ Please follow the requested JSON format exactly.`;
   }
 });
 
+// Global error handler — catches any next(err) or unhandled throws in routes
+app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  console.error('[Unhandled]', err);
+  res.status(500).json({ error: 'Internal server error' });
+});
+
 export default app;
