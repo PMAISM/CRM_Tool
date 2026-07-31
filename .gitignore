@@ -9,4 +9,3 @@ coverage/
 *.db
 *.db-shm
 *.db-wal
-api/index.js
