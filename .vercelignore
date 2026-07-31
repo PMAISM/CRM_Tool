@@ -1,0 +1,5 @@
+crm.db
+crm.db-shm
+crm.db-wal
+.env
+node_modules

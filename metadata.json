@@ -1,0 +1,6 @@
+{
+  "name": "Coaching Institution CRM",
+  "description": "A comprehensive full-stack CRM for coaching centers managing student records, leads, batches, fee billing, attendance, and AI-powered parent notifications.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
