@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { motion } from 'motion/react';
 import {
   Search,
@@ -78,6 +78,14 @@ export default function StudentDirectory({
   const [formStatus, setFormStatus] = useState<'Active' | 'Inactive'>('Active');
   const [formNotes, setFormNotes] = useState('');
   const [formEnrolledBatches, setFormEnrolledBatches] = useState<string[]>([]);
+
+  const detailRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (selectedStudent && window.innerWidth < 768) {
+      setTimeout(() => detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+    }
+  }, [selectedStudent]);
 
   const filteredStudents = students.filter(student => {
     const matchesSearch =
@@ -335,12 +343,12 @@ export default function StudentDirectory({
         </div>
 
         {/* Detail Panel */}
-        <div>
+        <div ref={detailRef}>
           {selectedStudent ? (
             <motion.div
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              className="bg-white border border-stone-200 rounded-xl p-5 shadow-sm space-y-5 sticky top-4"
+              className="bg-white border border-stone-200 rounded-xl p-5 shadow-sm space-y-5 md:sticky md:top-4"
             >
               <div className="flex justify-between items-start border-b border-stone-100 pb-4">
                 <div>

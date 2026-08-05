@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { motion } from 'motion/react';
 import {
   IndianRupee,
@@ -58,6 +58,14 @@ export default function FeesBilling({ invoices, students, onAddInvoice, onRecord
     const matchesStatus = statusFilter === 'All' || inv.status === statusFilter;
     return matchesSearch && matchesStatus;
   });
+
+  const detailRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (selectedInvoice && window.innerWidth < 768) {
+      setTimeout(() => detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+    }
+  }, [selectedInvoice]);
 
   const totalInvoiced = invoices.reduce((acc, inv) => acc + inv.amount, 0);
   const totalCollected = invoices.reduce(
@@ -264,12 +272,12 @@ export default function FeesBilling({ invoices, students, onAddInvoice, onRecord
         </div>
 
         {/* Receipt Preview */}
-        <div>
+        <div ref={detailRef}>
           {selectedInvoice ? (
             <motion.div
               initial={{ opacity: 0, scale: 0.98 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="bg-white border border-stone-200 rounded-xl p-5 shadow-sm space-y-4 sticky top-4 print:border-none print:shadow-none"
+              className="bg-white border border-stone-200 rounded-xl p-5 shadow-sm space-y-4 md:sticky md:top-4 print:border-none print:shadow-none"
             >
               <div id="receipt-print-area" className="border border-stone-100 p-4 rounded-lg bg-stone-50/50 space-y-4 font-sans text-xs">
                 <div className="text-center space-y-0.5 border-b border-dashed border-stone-200 pb-3">

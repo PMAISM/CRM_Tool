@@ -207,14 +207,14 @@ export default function LeadsTracker({
 
       {/* Kanban / List */}
       {activeView === 'board' ? (
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-4 pb-4">
+        <div className="flex overflow-x-auto snap-x snap-mandatory md:grid md:grid-cols-5 gap-4 pb-4 -mx-1 px-1 md:mx-0 md:px-0">
           {columns.map(col => {
             const colLeads = leads.filter(l => l.status === col.id);
             const emptyText = EMPTY_STATE_TEXT[col.id];
             return (
               <div
                 key={col.id}
-                className={`flex flex-col rounded-xl border border-stone-200 bg-white p-4 h-[520px] ${col.color}`}
+                className={`flex flex-col rounded-xl border border-stone-200 bg-white p-4 h-[480px] md:h-[520px] min-w-[260px] md:min-w-0 shrink-0 md:shrink snap-start ${col.color}`}
               >
                 <div className="flex justify-between items-center mb-4 pb-2 border-b border-stone-100">
                   <h4 className="text-xs font-semibold text-stone-700">{col.title}</h4>
@@ -262,8 +262,8 @@ export default function LeadsTracker({
           })}
         </div>
       ) : (
-        <div className="bg-white border border-stone-200 rounded-xl overflow-hidden shadow-sm">
-          <table className="w-full text-left text-xs">
+        <div className="bg-white border border-stone-200 rounded-xl overflow-hidden shadow-sm overflow-x-auto">
+          <table className="w-full text-left text-xs min-w-[640px]">
             <thead>
               <tr className="bg-stone-50 text-stone-400 uppercase font-semibold text-[10px] tracking-wider border-b border-stone-200">
                 <th className="p-4">Name</th>
@@ -322,7 +322,7 @@ export default function LeadsTracker({
           <motion.div
             initial={{ x: 300, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
-            className="bg-white max-w-lg w-full h-full flex flex-col border-l border-stone-200 shadow-2xl p-6 overflow-y-auto space-y-5"
+            className="bg-white max-w-lg w-full h-full flex flex-col border-l border-stone-200 shadow-2xl p-4 sm:p-6 overflow-y-auto space-y-5"
           >
             <div className="flex justify-between items-center border-b border-stone-100 pb-4">
               <div>
