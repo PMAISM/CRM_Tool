@@ -768,6 +768,26 @@ export default function LeadsTracker({
                 <X className="w-4 h-4" />
               </button>
             </div>
+
+            {/* Import from Excel shortcut */}
+            <button
+              type="button"
+              onClick={() => { setIsAddingLead(false); fileInputRef.current?.click(); }}
+              className="w-full flex items-center gap-3 p-3 rounded-lg border border-dashed border-emerald-300 bg-emerald-50 hover:bg-emerald-100 transition-colors text-left"
+            >
+              <FileSpreadsheet className="w-5 h-5 text-emerald-600 shrink-0" />
+              <div>
+                <p className="text-xs font-semibold text-emerald-800">Import from Excel / Meta Ads sheet</p>
+                <p className="text-[11px] text-emerald-600 mt-0.5">Upload .xlsx file to bulk-add leads automatically</p>
+              </div>
+            </button>
+
+            <div className="flex items-center gap-2">
+              <div className="flex-1 h-px bg-stone-100" />
+              <span className="text-[11px] text-stone-400 font-medium">or add manually</span>
+              <div className="flex-1 h-px bg-stone-100" />
+            </div>
+
             <form onSubmit={handleSubmitAddLead} className="space-y-3">
               <div>
                 <label className="text-xs font-medium text-stone-600 block mb-1">Parent / Student Name *</label>
