@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { motion } from 'motion/react';
 import {
   Plus,
@@ -20,7 +20,10 @@ import {
   ChevronRight,
   User,
   GraduationCap,
+  FileSpreadsheet,
+  AlertCircle,
 } from 'lucide-react';
+import * as XLSX from 'xlsx';
 import { Lead, Batch, LeadCreateInput } from '../types';
 import { useToast } from './Toast';
 
@@ -79,6 +82,13 @@ export default function LeadsTracker({
   const [isEnrolling, setIsEnrolling] = useState(false);
   const [enrollBatchId, setEnrollBatchId] = useState('');
 
+  // Excel import state
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [importPreview, setImportPreview] = useState<{ name: string; phone: string; selected: boolean }[]>([]);
+  const [importError, setImportError] = useState('');
+  const [isImporting, setIsImporting] = useState(false);
+  const [showImportModal, setShowImportModal] = useState(false);
+
   const columns: { id: Lead['status']; title: string; color: string }[] = [
     { id: 'New', title: 'New Inquiries', color: 'border-t-4 border-t-sky-400' },
     { id: 'Contacted', title: 'Contacted', color: 'border-t-4 border-t-amber-400' },
@@ -86,6 +96,101 @@ export default function LeadsTracker({
     { id: 'Enrolled', title: 'Enrolled', color: 'border-t-4 border-t-green-500' },
     { id: 'Closed/Lost', title: 'Closed / Lost', color: 'border-t-4 border-t-stone-400' },
   ];
+
+  const formatIndianPhone = (raw: string | number): string => {
+    let digits = String(raw).replace(/\D/g, '');
+    if (digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2);
+    if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
+    if (digits.length === 10) return `+91 ${digits.slice(0, 5)} ${digits.slice(5)}`;
+    return String(raw);
+  };
+
+  // Search keywords in priority order; first keyword with any matching header wins
+  const findColumn = (headers: string[], keywords: string[]): number => {
+    const normalize = (s: string) => s.toLowerCase().replace(/_/g, ' ');
+    for (const k of keywords) {
+      const idx = headers.findIndex(h => normalize(h).includes(k));
+      if (idx !== -1) return idx;
+    }
+    return -1;
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImportError('');
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const data = new Uint8Array(ev.target!.result as ArrayBuffer);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const sheet = workbook.Sheets[workbook.SheetNames[0]];
+        const rows: string[][] = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' }) as string[][];
+        if (rows.length < 2) {
+          setImportError('The file appears to be empty or has no data rows.');
+          setShowImportModal(true);
+          return;
+        }
+        const headers = rows[0].map(h => String(h).trim());
+        const nameIdx = findColumn(headers, ['full name', 'student name', 'parent name', 'lead name', 'name']);
+        const phoneIdx = findColumn(headers, ['phone number', 'mobile number', 'whatsapp number', 'mobile', 'phone', 'contact number', 'tel']);
+        if (nameIdx === -1 || phoneIdx === -1) {
+          setImportError(
+            `Could not detect Name or Phone columns.\n\nHeaders found: ${headers.join(', ')}\n\nPlease ensure your file has columns like "Full Name" and "Phone Number".`
+          );
+          setShowImportModal(true);
+          return;
+        }
+        const parsed = rows.slice(1)
+          .filter(row => row[nameIdx] && row[phoneIdx])
+          .map(row => ({
+            name: String(row[nameIdx]).trim(),
+            phone: formatIndianPhone(row[phoneIdx]),
+            selected: true,
+          }));
+        if (parsed.length === 0) {
+          setImportError('No valid rows with both name and phone were found.');
+          setShowImportModal(true);
+          return;
+        }
+        setImportPreview(parsed);
+        setShowImportModal(true);
+      } catch {
+        setImportError('Failed to read the file. Please ensure it is a valid .xlsx or .xls file.');
+        setShowImportModal(true);
+      }
+    };
+    reader.readAsArrayBuffer(file);
+    e.target.value = '';
+  };
+
+  const handleImportConfirm = async () => {
+    const toImport = importPreview.filter(r => r.selected);
+    if (toImport.length === 0) return;
+    setIsImporting(true);
+    let successCount = 0;
+    for (const row of toImport) {
+      try {
+        await onAddLead({
+          name: row.name,
+          phone: row.phone,
+          email: '',
+          gradeOrClass: '',
+          courseOfInterest: '',
+          status: 'New',
+          rawInquiryText: 'Imported from Meta Ads leads sheet.',
+          followUpNotes: ['Imported from Meta Ads leads sheet.'],
+        });
+        successCount++;
+      } catch {
+        // continue importing remaining
+      }
+    }
+    setIsImporting(false);
+    setShowImportModal(false);
+    setImportPreview([]);
+    showToast(`${successCount} lead${successCount !== 1 ? 's' : ''} imported successfully.`, 'success');
+  };
 
   const handleSubmitAddLead = (e: React.FormEvent) => {
     e.preventDefault();
@@ -194,6 +299,20 @@ export default function LeadsTracker({
               List
             </button>
           </div>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".xlsx,.xls"
+            className="hidden"
+            onChange={handleFileChange}
+          />
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg shadow-sm cursor-pointer transition-colors"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5" />
+            Import Excel
+          </button>
           <button
             onClick={() => setIsAddingLead(true)}
             id="btn-add-new-lead-inquiry"
@@ -544,6 +663,92 @@ export default function LeadsTracker({
               >
                 Complete Enrollment
               </button>
+            </div>
+          </motion.div>
+        </div>
+      )}
+
+      {/* Excel Import Modal */}
+      {showImportModal && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50">
+          <motion.div
+            initial={{ scale: 0.95, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            className="bg-white rounded-xl border border-stone-200 max-w-lg w-full shadow-2xl p-6 space-y-4"
+          >
+            <div className="flex justify-between items-center border-b border-stone-100 pb-3">
+              <div>
+                <h3 className="text-sm font-semibold text-stone-900">Import Leads from Excel</h3>
+                {!importError && (
+                  <p className="text-xs text-stone-500 mt-0.5">{importPreview.filter(r => r.selected).length} of {importPreview.length} leads selected</p>
+                )}
+              </div>
+              <button onClick={() => { setShowImportModal(false); setImportPreview([]); setImportError(''); }} className="p-1 hover:bg-stone-100 rounded-lg text-stone-400">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {importError ? (
+              <div className="flex gap-3 p-3 bg-red-50 border border-red-200 rounded-lg">
+                <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+                <p className="text-xs text-red-700 whitespace-pre-line">{importError}</p>
+              </div>
+            ) : (
+              <>
+                <div className="max-h-72 overflow-y-auto space-y-1.5 pr-1">
+                  {importPreview.map((row, idx) => (
+                    <label key={idx} className="flex items-center gap-3 p-2.5 rounded-lg border border-stone-100 hover:bg-stone-50 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={row.selected}
+                        onChange={e => setImportPreview(prev => prev.map((r, i) => i === idx ? { ...r, selected: e.target.checked } : r))}
+                        className="accent-indigo-600 w-3.5 h-3.5 shrink-0"
+                      />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-medium text-stone-900 truncate">{row.name}</p>
+                        <p className="text-[11px] text-stone-500">{row.phone}</p>
+                      </div>
+                    </label>
+                  ))}
+                </div>
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setImportPreview(prev => prev.map(r => ({ ...r, selected: true })))}
+                    className="text-[11px] text-indigo-600 hover:underline"
+                  >
+                    Select all
+                  </button>
+                  <span className="text-stone-300 text-xs">·</span>
+                  <button
+                    type="button"
+                    onClick={() => setImportPreview(prev => prev.map(r => ({ ...r, selected: false })))}
+                    className="text-[11px] text-stone-500 hover:underline"
+                  >
+                    Deselect all
+                  </button>
+                </div>
+              </>
+            )}
+
+            <div className="flex justify-end gap-2 border-t border-stone-100 pt-3">
+              <button
+                type="button"
+                onClick={() => { setShowImportModal(false); setImportPreview([]); setImportError(''); }}
+                className="px-4 py-2 text-xs border border-stone-200 text-stone-600 rounded-lg hover:bg-stone-50"
+              >
+                Cancel
+              </button>
+              {!importError && (
+                <button
+                  type="button"
+                  onClick={handleImportConfirm}
+                  disabled={isImporting || importPreview.filter(r => r.selected).length === 0}
+                  className="px-4 py-2 text-xs bg-emerald-600 text-white font-semibold rounded-lg hover:bg-emerald-700 disabled:bg-stone-200 disabled:cursor-not-allowed"
+                >
+                  {isImporting ? 'Importing…' : `Import ${importPreview.filter(r => r.selected).length} Leads`}
+                </button>
+              )}
             </div>
           </motion.div>
         </div>
