@@ -269,6 +269,32 @@ export default function LeadsTracker({
     showToast('Lead enrolled successfully as a student.', 'success');
   };
 
+  const handleExportExcel = () => {
+    if (leads.length === 0) {
+      showToast('No leads to export.', 'error');
+      return;
+    }
+    const rows = leads.map(l => ({
+      'Name': l.name,
+      'Phone': l.phone,
+      'Email': l.email || '',
+      'Status': l.status,
+      'Course / Interest': l.courseOfInterest || '',
+      'Grade / Class': l.gradeOrClass || '',
+      'Inquiry Date': l.inquiryDate,
+      'Next Follow-up': l.nextFollowUpDate || '',
+      'Inquiry Message': l.rawInquiryText || '',
+      'Follow-up Notes': l.followUpNotes.join(' | '),
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    ws['!cols'] = [20, 16, 24, 14, 20, 14, 14, 14, 40, 50].map(w => ({ wch: w }));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Leads');
+    const date = new Date().toISOString().slice(0, 10);
+    XLSX.writeFile(wb, `leads_export_${date}.xlsx`);
+    showToast(`${leads.length} leads exported to Excel.`, 'success');
+  };
+
   const inputCls = 'w-full p-2 border border-stone-200 rounded-lg text-xs text-stone-800 focus:outline-none focus:ring-1 focus:ring-indigo-500';
   const labelCls = 'text-xs font-medium text-stone-600 block mb-1';
 
@@ -306,6 +332,13 @@ export default function LeadsTracker({
             className="hidden"
             onChange={handleFileChange}
           />
+          <button
+            onClick={handleExportExcel}
+            className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-stone-600 bg-stone-50 hover:bg-stone-100 border border-stone-200 rounded-lg shadow-sm cursor-pointer transition-colors"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5" />
+            Export Excel
+          </button>
           <button
             onClick={() => fileInputRef.current?.click()}
             className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg shadow-sm cursor-pointer transition-colors"
